@@ -168,6 +168,14 @@ fun TaskEditorDialog(
                 }
 
                 when (recurrence.type) {
+                    TaskRecurrence.Type.DAILY -> {
+                        // Для ежедневного повторения дополнительные настройки не требуются
+                        Text(
+                            text = "Задача будет повторяться каждый день.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                     TaskRecurrence.Type.WEEKLY -> {
                         Row(
                             modifier = Modifier

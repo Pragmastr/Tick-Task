@@ -103,7 +103,7 @@ index 12f5dae..a4854a7 100644
 +    )
  }
 diff --git a/app/src/main/java/com/example/elitetodo/AlarmMelodies.kt b/app/src/main/java/com/example/elitetodo/AlarmMelodies.kt
-index 2434726..7854508 100644
+index 2434726..30fcdc8 100644
 --- a/app/src/main/java/com/example/elitetodo/AlarmMelodies.kt
 +++ b/app/src/main/java/com/example/elitetodo/AlarmMelodies.kt
 @@ -1,7 +1,6 @@
@@ -114,7 +114,7 @@ index 2434726..7854508 100644
  import android.net.Uri
  
  /**
-@@ -11,9 +10,17 @@ import android.net.Uri
+@@ -11,15 +10,29 @@ import android.net.Uri
   * будильнике при заблокированном экране, и в шторке при разблокированном —
   * потому что единственный источник звука (AlarmSoundPlayer) берёт её отсюда.
   *
@@ -124,6 +124,11 @@ index 2434726..7854508 100644
 + * Помимо варианта «По умолчанию» в приложение пакуются пять встроенных
 + * мелодий (res/raw, зацикленные WAV): их можно слушать в настройках и
 + * выбирать без похода в системные настройки Android.
++ *
++ * Третий системный вариант — «Своя мелодия»: приложение само открывает
++ * системный пикер RingtoneManager со списком ЗВУКОВ БУДИЛЬНИКА
++ * (EXTRA_RINGTONE_TYPE = TYPE_ALARM) — тот же список, что в приложениях-часах.
++ * Выбранный URI сохраняется в SettingsStore и играется напрямую.
 + *
 + * «По умолчанию» — это НЕ системный сигнал будильника Android, а звук,
 + * выбранный пользователем в настройках САМОГО ПРИЛОЖЕНИЯ:
@@ -135,7 +140,15 @@ index 2434726..7854508 100644
   */
  object AlarmMelodies {
  
-@@ -27,8 +34,12 @@ object AlarmMelodies {
+     /**
+      * Описание мелодии: id для настроек, человекочитаемое имя,
+-     * ресурс из res/raw (0 — значит «системный сигнал будильника»).
++     * ресурс из res/raw (0 — «системный» вариант: канал приложения,
++     * список будильников или другой внешний источник).
+      */
+     data class Melody(
+         val id: String,
+@@ -27,8 +40,23 @@ object AlarmMelodies {
          val rawResId: Int
      )
  
@@ -147,28 +160,58 @@ index 2434726..7854508 100644
 +     * чтобы не ломать выбор пользователей прошлых версий.
 +     */
 +    val SYSTEM = Melody(SettingsStore.DEFAULT_ALARM_SOUND, "По умолчанию (настройки Android)", 0)
++
++    /** id варианта «Своя мелодия» (выбор из системного списка будильников). */
++    const val CUSTOM_ID = "custom"
++
++    /**
++     * «Своя мелодия» — тап по строке открывает системный пикер RingtoneManager
++     * со списком звуков БУДИЛЬНИКА (TYPE_ALARM); выбранный звук хранится в
++     * приложении (SettingsStore.customAlarmUri). Показанное имя подменяется в
++     * настройках на сохранённое название мелодии.
++     */
++    val CUSTOM = Melody(CUSTOM_ID, "Своя мелодия (список будильников)", 0)
  
      /** Встроенные мелодии приложения. */
      val BUILT_IN = listOf(
-@@ -46,8 +57,9 @@ object AlarmMelodies {
+@@ -39,15 +67,17 @@ object AlarmMelodies {
+         Melody("alarm_chime", "Перезвон", R.raw.alarm_chime)
+     )
+ 
+-    /** Полный список для экрана настроек: системная первой. */
+-    val ALL: List<Melody> = listOf(SYSTEM) + BUILT_IN
++    /** Полный список для экрана настроек: системная первой, «своя» — последней. */
++    val ALL: List<Melody> = listOf(SYSTEM) + BUILT_IN + listOf(CUSTOM)
+ 
+     fun byId(id: String): Melody = ALL.firstOrNull { it.id == id } ?: SYSTEM
  
      /**
       * URI мелодии для MediaPlayer. Для встроенных — android.resource://,
 -     * для системной — текущий сигнал будильника Android с каскадом фолбэков
 -     * (будильник → рингтон → уведомление), как принято в будильных приложениях.
++     * для «Своей мелодии» — URI, выбранный из системного списка будильников;
 +     * для «По умолчанию» — звук из канала уведомлений приложения, который
 +     * пользователь задал в системных настройках Android; если он не задан —
 +     * системный сигнал уведомлений по умолчанию (но НЕ системный будильник).
       */
      fun resolveUri(context: Context, id: String): Uri? {
          val melody = byId(id)
-@@ -56,8 +68,8 @@ object AlarmMelodies {
+@@ -56,8 +86,17 @@ object AlarmMelodies {
                  "android.resource://${context.packageName}/${melody.rawResId}"
              )
          }
 -        return RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
 -            ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE)
 -            ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
++        if (melody.id == CUSTOM_ID) {
++            // URI из системного списка будильников, сохранённый в настройках.
++            // Если файл вдруг стал недоступен (система отозвала доступ после
++            // перезагрузки) — резервом играем мелодию «По умолчанию», чтобы
++            // сигнал не остался беззвучным; AlarmSoundPlayer страхует это же
++            // ещё раз, на случай ошибки уже во время воспроизведения.
++            return SettingsStore.customAlarmUri(context)?.let { Uri.parse(it) }
++                ?: AndroidAlarmManager.defaultMelodyUri(context)
++        }
 +        // Канал создаётся/читается в AndroidAlarmManager — он отвечает за
 +        // все каналы уведомлений приложения.
 +        return AndroidAlarmManager.defaultMelodyUri(context)
@@ -257,6 +300,82 @@ index 79d61b3..1f82ff7 100644
          Column(
              modifier = Modifier
                  .fillMaxWidth()
+diff --git a/app/src/main/java/com/example/elitetodo/AlarmSoundPlayer.kt b/app/src/main/java/com/example/elitetodo/AlarmSoundPlayer.kt
+index adb93e8..7e50539 100644
+--- a/app/src/main/java/com/example/elitetodo/AlarmSoundPlayer.kt
++++ b/app/src/main/java/com/example/elitetodo/AlarmSoundPlayer.kt
+@@ -3,6 +3,7 @@ package com.example.elitetodo
+ import android.content.Context
+ import android.media.AudioAttributes
+ import android.media.MediaPlayer
++import android.net.Uri
+ import android.os.Build
+ import android.os.VibrationEffect
+ import android.os.Vibrator
+@@ -56,19 +57,24 @@ object AlarmSoundPlayer {
+             )
+ 
+             if (alarmUri != null) {
+-                val player = MediaPlayer()
+-                player.setAudioAttributes(
+-                    AudioAttributes.Builder()
+-                        .setUsage(AudioAttributes.USAGE_ALARM) // громкость будильника, а не уведомлений
+-                        .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+-                        .build()
+-                )
+-                player.setDataSource(appContext, alarmUri)
+-                // Ключевая строка: циклическое воспроизведение до бесконечности.
+-                player.isLooping = true
+-                player.prepare()
+-                player.start()
+-                mediaPlayer = player
++                try {
++                    startLooping(appContext, alarmUri)
++                } catch (e: Exception) {
++                    Log.e(TAG, "Не удалось запустить выбранную мелодию ($alarmUri): ${e.message}", e)
++                    // «Своя мелодия» может стать недоступной (например, система
++                    // отозвала доступ к файлу после перезагрузки). Тогда падаем
++                    // на мелодию «По умолчанию», чтобы будильник не остался
++                    // беззвучным — вибрация в любом случае уже пойдёт ниже.
++                    val fallbackUri = AndroidAlarmManager.defaultMelodyUri(appContext)
++                    if (fallbackUri != null && fallbackUri != alarmUri) {
++                        try {
++                            startLooping(appContext, fallbackUri)
++                            Log.d(TAG, "Играет резервная мелодия «По умолчанию»")
++                        } catch (e2: Exception) {
++                            Log.e(TAG, "Не удалось запустить резервную мелодию: ${e2.message}", e2)
++                        }
++                    }
++                }
+             }
+         } catch (e: Exception) {
+             Log.e(TAG, "Не удалось запустить циклический звук будильника: ${e.message}", e)
+@@ -120,4 +126,25 @@ object AlarmSoundPlayer {
+         }
+         vibrator = null
+     }
++
++    /**
++     * Запускает циклическое воспроизведение мелодии громкостью будильника
++     * (USAGE_ALARM). Бросает исключение, если файл недоступен — вызывающий
++     * код решает, на какую резервную мелодию упасть.
++     */
++    private fun startLooping(context: Context, uri: Uri) {
++        val player = MediaPlayer()
++        player.setAudioAttributes(
++            AudioAttributes.Builder()
++                .setUsage(AudioAttributes.USAGE_ALARM) // громкость будильника, а не уведомлений
++                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
++                .build()
++        )
++        player.setDataSource(context, uri)
++        // Ключевая строка: циклическое воспроизведение до бесконечности.
++        player.isLooping = true
++        player.prepare()
++        player.start()
++        mediaPlayer = player
++    }
+ }
 diff --git a/app/src/main/java/com/example/elitetodo/AndroidAlarmManager.kt b/app/src/main/java/com/example/elitetodo/AndroidAlarmManager.kt
 index 7555b46..950708d 100644
 --- a/app/src/main/java/com/example/elitetodo/AndroidAlarmManager.kt
@@ -815,22 +934,27 @@ index 0000000..9078ec0
 +    }
 +}
 diff --git a/app/src/main/java/com/example/elitetodo/SettingsScreen.kt b/app/src/main/java/com/example/elitetodo/SettingsScreen.kt
-index 0c3912f..e156fbe 100644
+index 0c3912f..2532f67 100644
 --- a/app/src/main/java/com/example/elitetodo/SettingsScreen.kt
 +++ b/app/src/main/java/com/example/elitetodo/SettingsScreen.kt
-@@ -1,7 +1,11 @@
+@@ -1,8 +1,16 @@
  package com.example.elitetodo
  
 +import android.content.Intent
  import android.media.AudioAttributes
  import android.media.MediaPlayer
++import android.media.RingtoneManager
 +import android.net.Uri
 +import android.os.Build
 +import android.provider.Settings
++import android.widget.Toast
  import androidx.activity.compose.BackHandler
++import androidx.activity.compose.rememberLauncherForActivityResult
++import androidx.activity.result.contract.ActivityResultContracts
  import androidx.compose.foundation.background
  import androidx.compose.foundation.clickable
-@@ -30,6 +34,7 @@ import androidx.compose.material3.RadioButton
+ import androidx.compose.foundation.layout.Arrangement
+@@ -30,6 +38,7 @@ import androidx.compose.material3.RadioButton
  import androidx.compose.material3.Scaffold
  import androidx.compose.material3.Surface
  import androidx.compose.material3.Text
@@ -838,7 +962,7 @@ index 0c3912f..e156fbe 100644
  import androidx.compose.material3.TopAppBar
  import androidx.compose.runtime.Composable
  import androidx.compose.runtime.DisposableEffect
-@@ -48,11 +53,14 @@ import androidx.compose.ui.unit.sp
+@@ -48,11 +57,15 @@ import androidx.compose.ui.unit.sp
   * Экран настроек.
   *
   *  - «Тема приложения»: как в системе / всегда светлая / всегда тёмная.
@@ -848,8 +972,9 @@ index 0c3912f..e156fbe 100644
 - *    уведомления-шторки при разблокированном — обе точки берут её
 - *    через AlarmSoundPlayer.
 + *  - «Мелодия будильника»: «По умолчанию» (звук из настроек Android для
-+ *    приложения) или одна из пяти встроенных мелодий. Мелодия едина для всех
-+ *    точек звука приложения: и для полноэкранного будильника на
++ *    приложения), одна из пяти встроенных мелодий или «Своя мелодия»,
++ *    выбранная из системного СПИСКА БУДИЛЬНИКОВ (RingtoneManager TYPE_ALARM).
++ *    Мелодия едина для всех точек звука приложения: и для полноэкранного будильника на
 + *    заблокированном экране, и для уведомления-шторки при разблокированном —
 + *    обе точки берут её через AlarmSoundPlayer.
 + *  - Переход в системные настройки Android, где выбирается звук для варианта
@@ -858,11 +983,83 @@ index 0c3912f..e156fbe 100644
   *
   * Тап по мелодии сразу сохраняет выбор и проигрывает короткое прослушивание;
   * повторный тап останавливает. Прослушивание — отдельный плеер, он не трогает
-@@ -73,6 +81,30 @@ fun SettingsScreen(
+@@ -73,6 +86,102 @@ fun SettingsScreen(
      var selectedSoundId by remember { mutableStateOf(SettingsStore.alarmSoundId(context)) }
      var previewPlayer by remember { mutableStateOf<MediaPlayer?>(null) }
      var previewingId by remember { mutableStateOf<String?>(null) }
 +    var snoozeMinutes by remember { mutableStateOf(SettingsStore.snoozeMinutes(context)) }
++    // Название «своей мелодии» (обновляется после выбора в системном пикере).
++    var customTitle by remember { mutableStateOf(SettingsStore.customAlarmTitle(context)) }
++
++    // Системный пикер звуков будильника (RingtoneManager с TYPE_ALARM):
++    // показывает именно список БУДИЛЬНИКОВ — в отличие от настроек канала
++    // уведомлений, где система всегда предлагает рингтоны.
++    val alarmSoundPicker = rememberLauncherForActivityResult(
++        ActivityResultContracts.StartActivityForResult()
++    ) { result ->
++        val data = result.data
++        if (data != null && data.hasExtra(RingtoneManager.EXTRA_RINGTONE_PICKED_URI)) {
++            val picked: Uri? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
++                data.getParcelableExtra(RingtoneManager.EXTRA_RINGTONE_PICKED_URI, Uri::class.java)
++            } else {
++                @Suppress("DEPRECATION")
++                data.getParcelableExtra(RingtoneManager.EXTRA_RINGTONE_PICKED_URI)
++            }
++            if (picked == null) {
++                // Выбран «Без звука» — будильник без мелодии недаёжный,
++                // прежний выбор оставляем.
++                return@rememberLauncherForActivityResult
++            }
++            var title = "Своя мелодия"
++            var playable = false
++            try {
++                // Проверяем, что файл читается, и достаём его название.
++                context.contentResolver.openFileDescriptor(picked, "r")?.use { playable = true }
++                val ringtone = RingtoneManager.getRingtone(context, picked)
++                val resolved = ringtone?.getTitle(context)
++                if (!resolved.isNullOrBlank()) title = resolved
++            } catch (_: Exception) {
++                playable = false
++            }
++            if (playable) {
++                SettingsStore.setCustomAlarm(context, picked.toString(), title)
++                SettingsStore.setAlarmSoundId(context, AlarmMelodies.CUSTOM_ID)
++                selectedSoundId = AlarmMelodies.CUSTOM_ID
++                customTitle = title
++            } else {
++                Toast.makeText(
++                    context,
++                    "Выбранный звук недоступен — попробуйте другой",
++                    Toast.LENGTH_SHORT
++                ).show()
++            }
++        }
++    }
++
++    // Открывает системный список звуков БУДИЛЬНИКА (как в приложениях-часах):
++    // RingtoneManager.ACTION_RINGTONE_PICKER + EXTRA_RINGTONE_TYPE = TYPE_ALARM.
++    fun openAlarmSoundPicker() {
++        try {
++            val intent = Intent(RingtoneManager.ACTION_RINGTONE_PICKER).apply {
++                putExtra(RingtoneManager.EXTRA_RINGTONE_TYPE, RingtoneManager.TYPE_ALARM)
++                putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_DEFAULT, true)
++                putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_SILENT, false)
++                putExtra(
++                    RingtoneManager.EXTRA_RINGTONE_DEFAULT_URI,
++                    RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
++                )
++                if (selectedSoundId == AlarmMelodies.CUSTOM_ID) {
++                    // Текущая своя мелодия отмечается в списке как выбранная.
++                    SettingsStore.customAlarmUri(context)?.let {
++                        putExtra(RingtoneManager.EXTRA_RINGTONE_EXISTING_URI, Uri.parse(it))
++                    }
++                }
++            }
++            alarmSoundPicker.launch(intent)
++        } catch (_: Exception) {
++            // На редких прошивках пикер может отсутствовать — просто игнорируем.
++        }
++    }
 +
 +    // Открывает настройки Android именно этого приложения: на Android 8+ —
 +    // настройки канала «Мелодия “По умолчанию”», там выбирается звук для
@@ -889,20 +1086,67 @@ index 0c3912f..e156fbe 100644
  
      fun stopPreview() {
          previewPlayer?.let { player ->
-@@ -236,8 +268,11 @@ fun SettingsScreen(
+@@ -192,7 +301,8 @@ fun SettingsScreen(
+             Text(
+                 text = "Едина для звонка на заблокированном экране и для шторки " +
+                         "при разблокированном. Тап — выбрать и прослушать, " +
+-                        "повторный тап — остановить.",
++                        "повторный тап — остановить; «Своя мелодия» открывает " +
++                        "системный список будильников.",
+                 fontSize = 13.sp,
+                 lineHeight = 18.sp,
+                 color = MaterialTheme.colorScheme.onSurfaceVariant,
+@@ -207,7 +317,12 @@ fun SettingsScreen(
+                         modifier = Modifier
+                             .fillMaxWidth()
+                             .clickable {
+-                                if (isPreviewing) {
++                                if (melody.id == AlarmMelodies.CUSTOM_ID) {
++                                    // «Своя мелодия»: тап открывает системный
++                                    // СПИСОК БУДИЛЬНИКОВ, а не выбирает строку.
++                                    stopPreview()
++                                    openAlarmSoundPicker()
++                                } else if (isPreviewing) {
+                                     // Повторный тап по играющей мелодии — стоп.
+                                     stopPreview()
+                                 } else {
+@@ -229,15 +344,31 @@ fun SettingsScreen(
+                         )
+                         Column(modifier = Modifier.weight(1f)) {
+                             Text(
+-                                text = melody.title,
++                                text = if (melody.id == AlarmMelodies.CUSTOM_ID) {
++                                    customTitle ?: melody.title
++                                } else {
++                                    melody.title
++                                },
+                                 fontSize = 16.sp,
+                                 fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
+                                 color = MaterialTheme.colorScheme.onSurface
                              )
-                             if (melody.rawResId == 0) {
-                                 Text(
+-                            if (melody.rawResId == 0) {
+-                                Text(
 -                                    text = "Сигнал будильника, установленный в Android",
++                            when (melody.id) {
++                                AlarmMelodies.SYSTEM.id -> Text(
 +                                    text = "Звук из настроек Android: Приложения → Tick-Task → " +
 +                                            "Уведомления → «Мелодия “По умолчанию”» → Звук. " +
 +                                            "Если звук не задан — системный сигнал уведомлений.",
                                      fontSize = 12.sp,
 +                                    lineHeight = 16.sp,
++                                    color = MaterialTheme.colorScheme.onSurfaceVariant
++                                )
++                                AlarmMelodies.CUSTOM_ID -> Text(
++                                    text = customTitle
++                                        ?.let { "Выбрано: $it. Тап — открыть список будильников и сменить." }
++                                        ?: "Тап — открыть системный СПИСОК БУДИЛЬНИКОВ (те же списки, " +
++                                            "что в приложениях-часах); выбор сохранится в приложении.",
++                                    fontSize = 12.sp,
++                                    lineHeight = 16.sp,
                                      color = MaterialTheme.colorScheme.onSurfaceVariant
                                  )
                              }
-@@ -256,6 +291,82 @@ fun SettingsScreen(
+@@ -256,6 +387,82 @@ fun SettingsScreen(
                  color = MaterialTheme.colorScheme.onSurfaceVariant
              )
  
@@ -986,10 +1230,10 @@ index 0c3912f..e156fbe 100644
          }
      }
 diff --git a/app/src/main/java/com/example/elitetodo/SettingsStore.kt b/app/src/main/java/com/example/elitetodo/SettingsStore.kt
-index d32176b..909b81f 100644
+index d32176b..131e435 100644
 --- a/app/src/main/java/com/example/elitetodo/SettingsStore.kt
 +++ b/app/src/main/java/com/example/elitetodo/SettingsStore.kt
-@@ -6,17 +6,19 @@ import android.content.SharedPreferences
+@@ -6,17 +6,21 @@ import android.content.SharedPreferences
  /**
   * Хранилище настроек приложения на SharedPreferences.
   *
@@ -1011,10 +1255,12 @@ index d32176b..909b81f 100644
      private const val KEY_THEME_MODE = "theme_mode"
      private const val KEY_ALARM_SOUND = "alarm_sound_id"
 +    private const val KEY_SNOOZE_MINUTES = "snooze_minutes"
++    private const val KEY_CUSTOM_ALARM_URI = "custom_alarm_uri"
++    private const val KEY_CUSTOM_ALARM_TITLE = "custom_alarm_title"
  
      /** Режим темы: вслед за системной настройкой Android. */
      const val THEME_SYSTEM = 0
-@@ -27,9 +29,15 @@ object SettingsStore {
+@@ -27,9 +31,15 @@ object SettingsStore {
      /** Режим темы: всегда тёмная. */
      const val THEME_DARK = 2
  
@@ -1031,10 +1277,31 @@ index d32176b..909b81f 100644
      private fun prefs(context: Context): SharedPreferences =
          context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
  
-@@ -49,4 +57,12 @@ object SettingsStore {
+@@ -49,4 +59,33 @@ object SettingsStore {
      fun setAlarmSoundId(context: Context, id: String) {
          prefs(context).edit().putString(KEY_ALARM_SOUND, id).apply()
      }
++
++    /**
++     * URI «своей мелодии», выбранной из системного СПИСКА БУДИЛЬНИКОВ
++     * (RingtoneManager с TYPE_ALARM), либо null, если пользователь ещё
++     * ничего не выбирал. Хранится строкой в настройках приложения, поэтому
++     * переживает перезапуск процесса и перезагрузку телефона.
++     */
++    fun customAlarmUri(context: Context): String? =
++        prefs(context).getString(KEY_CUSTOM_ALARM_URI, null)?.takeIf { it.isNotBlank() }
++
++    /** Человекочитаемое имя «своей мелодии» (для списка в настройках). */
++    fun customAlarmTitle(context: Context): String? =
++        prefs(context).getString(KEY_CUSTOM_ALARM_TITLE, null)?.takeIf { it.isNotBlank() }
++
++    /** Сохраняет (или стирает, передав null) «свою мелодию» и её название. */
++    fun setCustomAlarm(context: Context, uri: String?, title: String?) {
++        prefs(context).edit()
++            .putString(KEY_CUSTOM_ALARM_URI, uri)
++            .putString(KEY_CUSTOM_ALARM_TITLE, title)
++            .apply()
++    }
 +
 +    /** Интервал кнопки «Отложить» (snooze), минут. */
 +    fun snoozeMinutes(context: Context): Int =
