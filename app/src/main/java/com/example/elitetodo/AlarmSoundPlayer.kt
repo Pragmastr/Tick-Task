@@ -3,6 +3,7 @@ package com.example.elitetodo
 import android.content.Context
 import android.media.AudioAttributes
 import android.media.MediaPlayer
+import android.net.Uri
 import android.os.Build
 import android.os.VibrationEffect
 import android.os.Vibrator
@@ -56,19 +57,24 @@ object AlarmSoundPlayer {
             )
 
             if (alarmUri != null) {
-                val player = MediaPlayer()
-                player.setAudioAttributes(
-                    AudioAttributes.Builder()
-                        .setUsage(AudioAttributes.USAGE_ALARM) // громкость будильника, а не уведомлений
-                        .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-                        .build()
-                )
-                player.setDataSource(appContext, alarmUri)
-                // Ключевая строка: циклическое воспроизведение до бесконечности.
-                player.isLooping = true
-                player.prepare()
-                player.start()
-                mediaPlayer = player
+                try {
+                    startLooping(appContext, alarmUri)
+                } catch (e: Exception) {
+                    Log.e(TAG, "Не удалось запустить выбранную мелодию ($alarmUri): ${e.message}", e)
+                    // «Своя мелодия» может стать недоступной (например, система
+                    // отозвала доступ к файлу после перезагрузки). Тогда падаем
+                    // на мелодию «По умолчанию», чтобы будильник не остался
+                    // беззвучным — вибрация в любом случае уже пойдёт ниже.
+                    val fallbackUri = AndroidAlarmManager.defaultMelodyUri(appContext)
+                    if (fallbackUri != null && fallbackUri != alarmUri) {
+                        try {
+                            startLooping(appContext, fallbackUri)
+                            Log.d(TAG, "Играет резервная мелодия «По умолчанию»")
+                        } catch (e2: Exception) {
+                            Log.e(TAG, "Не удалось запустить резервную мелодию: ${e2.message}", e2)
+                        }
+                    }
+                }
             }
         } catch (e: Exception) {
             Log.e(TAG, "Не удалось запустить циклический звук будильника: ${e.message}", e)
@@ -119,5 +125,26 @@ object AlarmSoundPlayer {
         } catch (_: Exception) {
         }
         vibrator = null
+    }
+
+    /**
+     * Запускает циклическое воспроизведение мелодии громкостью будильника
+     * (USAGE_ALARM). Бросает исключение, если файл недоступен — вызывающий
+     * код решает, на какую резервную мелодию упасть.
+     */
+    private fun startLooping(context: Context, uri: Uri) {
+        val player = MediaPlayer()
+        player.setAudioAttributes(
+            AudioAttributes.Builder()
+                .setUsage(AudioAttributes.USAGE_ALARM) // громкость будильника, а не уведомлений
+                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                .build()
+        )
+        player.setDataSource(context, uri)
+        // Ключевая строка: циклическое воспроизведение до бесконечности.
+        player.isLooping = true
+        player.prepare()
+        player.start()
+        mediaPlayer = player
     }
 }

@@ -103,7 +103,7 @@ index 12f5dae..a4854a7 100644
 +    )
  }
 diff --git a/app/src/main/java/com/example/elitetodo/AlarmMelodies.kt b/app/src/main/java/com/example/elitetodo/AlarmMelodies.kt
-index 2434726..30fcdc8 100644
+index 2434726..0f14cc3 100644
 --- a/app/src/main/java/com/example/elitetodo/AlarmMelodies.kt
 +++ b/app/src/main/java/com/example/elitetodo/AlarmMelodies.kt
 @@ -1,7 +1,6 @@
@@ -114,7 +114,7 @@ index 2434726..30fcdc8 100644
  import android.net.Uri
  
  /**
-@@ -11,15 +10,29 @@ import android.net.Uri
+@@ -11,15 +10,27 @@ import android.net.Uri
   * будильнике при заблокированном экране, и в шторке при разблокированном —
   * потому что единственный источник звука (AlarmSoundPlayer) берёт её отсюда.
   *
@@ -130,13 +130,11 @@ index 2434726..30fcdc8 100644
 + * (EXTRA_RINGTONE_TYPE = TYPE_ALARM) — тот же список, что в приложениях-часах.
 + * Выбранный URI сохраняется в SettingsStore и играется напрямую.
 + *
-+ * «По умолчанию» — это НЕ системный сигнал будильника Android, а звук,
-+ * выбранный пользователем в настройках САМОГО ПРИЛОЖЕНИЯ:
-+ * Настройки Android → Приложения → Tick-Task → Уведомления → канал
-+ * «Мелодия “По умолчанию”» → Звук. Там можно выбрать любую системную
-+ * мелодию или файл — приложение прочитает её из канала и будет звонить
-+ * именно ею. Если пользователь ничего не задавал, звучит системный сигнал
-+ * УВЕДОМЛЕНИЙ по умолчанию (не сигнал будильника системы).
++ * «По умолчанию» — это системный сигнал БУДИЛЬНИКА Android по умолчанию
++ * (тот же, что в приложениях-часах). Каналы уведомлений и уведомительные
++ * звуки в выборе мелодий больше не участвуют нигде: приложение показывает
++ * только «будильниковые» списки — системный сигнал по умолчанию или выбор
++ * из системного списка будильников через «Свою мелодию».
   */
  object AlarmMelodies {
  
@@ -148,18 +146,18 @@ index 2434726..30fcdc8 100644
       */
      data class Melody(
          val id: String,
-@@ -27,8 +40,23 @@ object AlarmMelodies {
+@@ -27,8 +38,23 @@ object AlarmMelodies {
          val rawResId: Int
      )
  
 -    /** Системный сигнал будильника, установленный в Android. */
 -    val SYSTEM = Melody(SettingsStore.DEFAULT_ALARM_SOUND, "Системный сигнал", 0)
 +    /**
-+     * «По умолчанию» — звук из настроек уведомлений Android для этого
-+     * приложения (см. описание класса). id сохранён прежний ("system"),
-+     * чтобы не ломать выбор пользователей прошлых версий.
++     * «По умолчанию» — системный сигнал будильника Android (см. описание
++     * класса). id сохранён прежний ("system"), чтобы не ломать выбор
++     * пользователей прошлых версий.
 +     */
-+    val SYSTEM = Melody(SettingsStore.DEFAULT_ALARM_SOUND, "По умолчанию (настройки Android)", 0)
++    val SYSTEM = Melody(SettingsStore.DEFAULT_ALARM_SOUND, "По умолчанию (системный будильник)", 0)
 +
 +    /** id варианта «Своя мелодия» (выбор из системного списка будильников). */
 +    const val CUSTOM_ID = "custom"
@@ -174,7 +172,7 @@ index 2434726..30fcdc8 100644
  
      /** Встроенные мелодии приложения. */
      val BUILT_IN = listOf(
-@@ -39,15 +67,17 @@ object AlarmMelodies {
+@@ -39,15 +65,15 @@ object AlarmMelodies {
          Melody("alarm_chime", "Перезвон", R.raw.alarm_chime)
      )
  
@@ -190,13 +188,11 @@ index 2434726..30fcdc8 100644
 -     * для системной — текущий сигнал будильника Android с каскадом фолбэков
 -     * (будильник → рингтон → уведомление), как принято в будильных приложениях.
 +     * для «Своей мелодии» — URI, выбранный из системного списка будильников;
-+     * для «По умолчанию» — звук из канала уведомлений приложения, который
-+     * пользователь задал в системных настройках Android; если он не задан —
-+     * системный сигнал уведомлений по умолчанию (но НЕ системный будильник).
++     * для «По умолчанию» — системный сигнал будильника по умолчанию.
       */
      fun resolveUri(context: Context, id: String): Uri? {
          val melody = byId(id)
-@@ -56,8 +86,17 @@ object AlarmMelodies {
+@@ -56,8 +82,17 @@ object AlarmMelodies {
                  "android.resource://${context.packageName}/${melody.rawResId}"
              )
          }
@@ -212,8 +208,8 @@ index 2434726..30fcdc8 100644
 +            return SettingsStore.customAlarmUri(context)?.let { Uri.parse(it) }
 +                ?: AndroidAlarmManager.defaultMelodyUri(context)
 +        }
-+        // Канал создаётся/читается в AndroidAlarmManager — он отвечает за
-+        // все каналы уведомлений приложения.
++        // «По умолчанию»: системный сигнал будильника (читается в
++        // AndroidAlarmManager — он отвечает и за каналы уведомлений).
 +        return AndroidAlarmManager.defaultMelodyUri(context)
      }
  }
@@ -377,7 +373,7 @@ index adb93e8..7e50539 100644
 +    }
  }
 diff --git a/app/src/main/java/com/example/elitetodo/AndroidAlarmManager.kt b/app/src/main/java/com/example/elitetodo/AndroidAlarmManager.kt
-index 7555b46..950708d 100644
+index 7555b46..6507ece 100644
 --- a/app/src/main/java/com/example/elitetodo/AndroidAlarmManager.kt
 +++ b/app/src/main/java/com/example/elitetodo/AndroidAlarmManager.kt
 @@ -8,6 +8,8 @@ import android.app.NotificationManager
@@ -389,20 +385,12 @@ index 7555b46..950708d 100644
  import android.os.Build
  import android.util.Log
  import androidx.core.app.NotificationCompat
-@@ -23,6 +25,94 @@ object AndroidAlarmManager {
+@@ -23,6 +25,65 @@ object AndroidAlarmManager {
      // пересоздать канал со свежими настройками у уже установленных сборок.
      private const val CHANNEL_ID = "todo_alarm_channel_v6"
  
-+    /**
-+     * Канал «Мелодия “По умолчанию”»: ЕДИНСТВЕННОЕ место, где пользователь
-+     * задаёт звук для варианта мелодии «По умолчанию» — прямо из настроек
-+     * Android (Приложения → Tick-Task → Уведомления → этот канал → Звук).
-+     * Сам канал НИКОГДА не используется для показа уведомлений: приложение
-+     * только читает из него выбранный звук (NotificationChannel.sound) и
-+     * играет его через AlarmSoundPlayer. Поэтому переключение звука в
-+     * настройках Android не может наложиться на зацикленный сигнал плеера.
-+     */
-+    const val DEFAULT_SOUND_CHANNEL_ID = "todo_default_sound_channel"
++    /** id БОЛЬШЕ НЕ ИСПОЛЬЗУЕМОГО канала «Мелодия “По умолчанию”». */
++    private const val LEGACY_SOUND_CHANNEL_ID = "todo_default_sound_channel"
 +
 +    /** Команда «отложить будильник» (кнопка в уведомлении → SnoozeReceiver). */
 +    const val ACTION_SNOOZE_ALARM = "ACTION_SNOOZE_ALARM"
@@ -412,10 +400,9 @@ index 7555b46..950708d 100644
 +    // уведомления taskId+1000, полноэкранный интент taskId+3000.
 +
 +    /**
-+     * Гарантирует наличие обоих каналов уведомлений: тихого будильного
-+     * (через него публикуются уведомления) и звукового «Мелодия “По
-+     * умолчанию”» (только хранит звук, выбранный в настройках Android).
-+     * Идемпотентно: создание существующего канала — no-op.
++     * Гарантирует наличие тихого будильного канала (через него публикуются
++     * уведомления) и подчищает устаревший звуковой канал «Мелодия “По
++     * умолчанию”» у обновившихся сборок. Идемпотентно.
 +     */
 +    fun ensureNotificationChannels(context: Context) {
 +        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
@@ -438,20 +425,14 @@ index 7555b46..950708d 100644
 +                notificationManager.createNotificationChannel(channel)
 +            }
 +
-+            if (notificationManager.getNotificationChannel(DEFAULT_SOUND_CHANNEL_ID) == null) {
-+                val soundChannel = NotificationChannel(
-+                    DEFAULT_SOUND_CHANNEL_ID,
-+                    "Мелодия «По умолчанию»",
-+                    NotificationManager.IMPORTANCE_DEFAULT
-+                ).apply {
-+                    description = "Задайте здесь звук для варианта «По умолчанию» в настройках " +
-+                            "мелодии приложения. Уведомления этот канал не показывает."
-+                    // Звук изначально не задан: resolveUri тогда сыграет
-+                    // системный сигнал уведомлений. Пользователь может в любой
-+                    // момент выбрать свою мелодию в настройках Android.
-+                    setSound(null, null)
-+                }
-+                notificationManager.createNotificationChannel(soundChannel)
++            // Канал «Мелодия “По умолчанию”» больше не нужен: все мелодии
++            // теперь выбираются внутри приложения из системных СПИСКОВ
++            // БУДИЛЬНИКОВ, а «По умолчанию» — системный сигнал будильника.
++            // Удаляем канал у обновившихся сборок: в настройках Android он
++            // показывал системный список РИНГТОНОВ, которого мы избегаем.
++            try {
++                notificationManager.deleteNotificationChannel(LEGACY_SOUND_CHANNEL_ID)
++            } catch (_: Exception) {
 +            }
 +        } catch (e: Exception) {
 +            Log.e(TAG, "[Ошибка создания каналов]: ${e.message}", e)
@@ -459,32 +440,18 @@ index 7555b46..950708d 100644
 +    }
 +
 +    /**
-+     * Звук варианта «По умолчанию»: то, что пользователь выбрал в настройках
-+     * Android для ЭТОГО приложения (канал [DEFAULT_SOUND_CHANNEL_ID]).
-+     * Если пользователь ничего не задавал (канал без звука) либо на устройстве
-+     * нет каналов (Android 7.x) — системный сигнал УВЕДОМЛЕНИЙ по умолчанию.
-+     * Системный сигнал БУДИЛЬНИКА здесь намеренно не используется.
++     * Звук варианта «По умолчанию» — системный сигнал БУДИЛЬНИКА по умолчанию:
++     * то же значение и те же «будильниковые» списки, что используют
++     * приложения-часы. Каналы уведомлений и уведомительные звуки в выборе
++     * мелодий больше не участвуют нигде.
 +     */
-+    fun defaultMelodyUri(context: Context): Uri? {
-+        ensureNotificationChannels(context)
-+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-+            try {
-+                val notificationManager =
-+                    context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-+                notificationManager.getNotificationChannel(DEFAULT_SOUND_CHANNEL_ID)
-+                    ?.sound
-+                    ?.let { return it }
-+            } catch (e: Exception) {
-+                Log.e(TAG, "[Ошибка чтения звука канала]: ${e.message}", e)
-+            }
-+        }
-+        return RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
-+    }
++    fun defaultMelodyUri(@Suppress("UNUSED_PARAMETER") context: Context): Uri? =
++        RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
 +
      fun scheduleNotification(context: Context, taskId: Int, title: String, dateStr: String, timeStr: String) {
          try {
              val dateTimeStr = "$dateStr $timeStr"
-@@ -50,38 +140,86 @@ object AndroidAlarmManager {
+@@ -50,38 +111,86 @@ object AndroidAlarmManager {
              val alarmPendingIntent = PendingIntent.getBroadcast(context, taskId + 2000, alarmIntent, flags)
              val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
  
@@ -596,7 +563,7 @@ index 7555b46..950708d 100644
       */
      fun cancelAllForTask(context: Context, taskId: Int) {
          try {
-@@ -90,10 +228,18 @@ object AndroidAlarmManager {
+@@ -90,10 +199,18 @@ object AndroidAlarmManager {
                  putExtra("alarm_task_id", taskId.toString())
              }
              val flags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
@@ -616,7 +583,7 @@ index 7555b46..950708d 100644
          } catch (e: Exception) {
              Log.e(TAG, "[Ошибка снятия будильника]: ${e.message}", e)
          }
-@@ -120,27 +266,17 @@ object AndroidAlarmManager {
+@@ -120,27 +237,17 @@ object AndroidAlarmManager {
       *  - экран разблокирован → уведомление выезжает шторкой (heads-up)
       *    поверх текущего приложения, а звук из ресивера заводит
       *    AlarmReceiver — та же мелодия AlarmSoundPlayer.
@@ -651,7 +618,7 @@ index 7555b46..950708d 100644
  
              // Направляем интент на наш ресивер с фейковым экшеном, чтобы система разрешила зажечь экран, но ничего не открывала
              val alarmIntent = Intent(context, AlarmActivity::class.java).apply {
-@@ -160,6 +296,15 @@ object AndroidAlarmManager {
+@@ -160,6 +267,15 @@ object AndroidAlarmManager {
  
              val dismissPending = PendingIntent.getActivity(context, taskId + 1000, dismissIntent, immutableFlags)
  
@@ -667,7 +634,7 @@ index 7555b46..950708d 100644
              val appIconBitmap = android.graphics.BitmapFactory.decodeResource(context.resources, R.mipmap.ic_launcher)
              val builder = NotificationCompat.Builder(context, CHANNEL_ID)
                  .setContentTitle("⏰ СРАБОТАЛ БУДИЛЬНИК!")
-@@ -173,6 +318,7 @@ object AndroidAlarmManager {
+@@ -173,6 +289,7 @@ object AndroidAlarmManager {
                  .setLargeIcon(appIconBitmap)
                  .setAutoCancel(false)
                  .setOngoing(true)
@@ -934,10 +901,10 @@ index 0000000..9078ec0
 +    }
 +}
 diff --git a/app/src/main/java/com/example/elitetodo/SettingsScreen.kt b/app/src/main/java/com/example/elitetodo/SettingsScreen.kt
-index 0c3912f..2532f67 100644
+index 0c3912f..0ba1789 100644
 --- a/app/src/main/java/com/example/elitetodo/SettingsScreen.kt
 +++ b/app/src/main/java/com/example/elitetodo/SettingsScreen.kt
-@@ -1,8 +1,16 @@
+@@ -1,8 +1,15 @@
  package com.example.elitetodo
  
 +import android.content.Intent
@@ -946,7 +913,6 @@ index 0c3912f..2532f67 100644
 +import android.media.RingtoneManager
 +import android.net.Uri
 +import android.os.Build
-+import android.provider.Settings
 +import android.widget.Toast
  import androidx.activity.compose.BackHandler
 +import androidx.activity.compose.rememberLauncherForActivityResult
@@ -954,7 +920,7 @@ index 0c3912f..2532f67 100644
  import androidx.compose.foundation.background
  import androidx.compose.foundation.clickable
  import androidx.compose.foundation.layout.Arrangement
-@@ -30,6 +38,7 @@ import androidx.compose.material3.RadioButton
+@@ -30,6 +37,7 @@ import androidx.compose.material3.RadioButton
  import androidx.compose.material3.Scaffold
  import androidx.compose.material3.Surface
  import androidx.compose.material3.Text
@@ -962,7 +928,7 @@ index 0c3912f..2532f67 100644
  import androidx.compose.material3.TopAppBar
  import androidx.compose.runtime.Composable
  import androidx.compose.runtime.DisposableEffect
-@@ -48,11 +57,15 @@ import androidx.compose.ui.unit.sp
+@@ -48,11 +56,13 @@ import androidx.compose.ui.unit.sp
   * Экран настроек.
   *
   *  - «Тема приложения»: как в системе / всегда светлая / всегда тёмная.
@@ -971,19 +937,17 @@ index 0c3912f..2532f67 100644
 - *    полноэкранного будильника на заблокированном экране, и для
 - *    уведомления-шторки при разблокированном — обе точки берут её
 - *    через AlarmSoundPlayer.
-+ *  - «Мелодия будильника»: «По умолчанию» (звук из настроек Android для
-+ *    приложения), одна из пяти встроенных мелодий или «Своя мелодия»,
-+ *    выбранная из системного СПИСКА БУДИЛЬНИКОВ (RingtoneManager TYPE_ALARM).
++ *  - «Мелодия будильника»: «По умолчанию» (системный сигнал будильника),
++ *    одна из пяти встроенных мелодий или «Своя мелодия», выбранная из
++ *    системного СПИСКА БУДИЛЬНИКОВ (RingtoneManager TYPE_ALARM).
 + *    Мелодия едина для всех точек звука приложения: и для полноэкранного будильника на
 + *    заблокированном экране, и для уведомления-шторки при разблокированном —
 + *    обе точки берут её через AlarmSoundPlayer.
-+ *  - Переход в системные настройки Android, где выбирается звук для варианта
-+ *    «По умолчанию» (канал «Мелодия “По умолчанию”»).
 + *  - «Кнопка “Отложить”»: интервал переноса сигнала (5/10/15/30 минут).
   *
   * Тап по мелодии сразу сохраняет выбор и проигрывает короткое прослушивание;
   * повторный тап останавливает. Прослушивание — отдельный плеер, он не трогает
-@@ -73,6 +86,102 @@ fun SettingsScreen(
+@@ -73,6 +83,79 @@ fun SettingsScreen(
      var selectedSoundId by remember { mutableStateOf(SettingsStore.alarmSoundId(context)) }
      var previewPlayer by remember { mutableStateOf<MediaPlayer?>(null) }
      var previewingId by remember { mutableStateOf<String?>(null) }
@@ -1060,33 +1024,10 @@ index 0c3912f..2532f67 100644
 +            // На редких прошивках пикер может отсутствовать — просто игнорируем.
 +        }
 +    }
-+
-+    // Открывает настройки Android именно этого приложения: на Android 8+ —
-+    // настройки канала «Мелодия “По умолчанию”», там выбирается звук для
-+    // варианта «По умолчанию». На Android 7 — страницу приложения.
-+    fun openAndroidSoundSettings() {
-+        try {
-+            AndroidAlarmManager.ensureNotificationChannels(context)
-+            val intent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-+                Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS).apply {
-+                    putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
-+                    putExtra(Settings.EXTRA_CHANNEL_ID, AndroidAlarmManager.DEFAULT_SOUND_CHANNEL_ID)
-+                }
-+            } else {
-+                Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
-+                    data = Uri.parse("package:" + context.packageName)
-+                }
-+            }
-+            context.startActivity(intent)
-+        } catch (_: Exception) {
-+            // На отдельных прошивках экран канала может отсутствовать —
-+            // просто ничего не делаем.
-+        }
-+    }
  
      fun stopPreview() {
          previewPlayer?.let { player ->
-@@ -192,7 +301,8 @@ fun SettingsScreen(
+@@ -192,7 +275,8 @@ fun SettingsScreen(
              Text(
                  text = "Едина для звонка на заблокированном экране и для шторки " +
                          "при разблокированном. Тап — выбрать и прослушать, " +
@@ -1096,7 +1037,7 @@ index 0c3912f..2532f67 100644
                  fontSize = 13.sp,
                  lineHeight = 18.sp,
                  color = MaterialTheme.colorScheme.onSurfaceVariant,
-@@ -207,7 +317,12 @@ fun SettingsScreen(
+@@ -207,7 +291,12 @@ fun SettingsScreen(
                          modifier = Modifier
                              .fillMaxWidth()
                              .clickable {
@@ -1110,7 +1051,7 @@ index 0c3912f..2532f67 100644
                                      // Повторный тап по играющей мелодии — стоп.
                                      stopPreview()
                                  } else {
-@@ -229,15 +344,31 @@ fun SettingsScreen(
+@@ -229,15 +318,30 @@ fun SettingsScreen(
                          )
                          Column(modifier = Modifier.weight(1f)) {
                              Text(
@@ -1129,10 +1070,9 @@ index 0c3912f..2532f67 100644
 -                                    text = "Сигнал будильника, установленный в Android",
 +                            when (melody.id) {
 +                                AlarmMelodies.SYSTEM.id -> Text(
-+                                    text = "Звук из настроек Android: Приложения → Tick-Task → " +
-+                                            "Уведомления → «Мелодия “По умолчанию”» → Звук. " +
-+                                            "Если звук не задан — системный сигнал уведомлений.",
-                                     fontSize = 12.sp,
++                                    text = "Системный сигнал будильника по умолчанию — тот же, " +
++                                            "что используют приложения-часы.",
++                                    fontSize = 12.sp,
 +                                    lineHeight = 16.sp,
 +                                    color = MaterialTheme.colorScheme.onSurfaceVariant
 +                                )
@@ -1141,50 +1081,15 @@ index 0c3912f..2532f67 100644
 +                                        ?.let { "Выбрано: $it. Тап — открыть список будильников и сменить." }
 +                                        ?: "Тап — открыть системный СПИСОК БУДИЛЬНИКОВ (те же списки, " +
 +                                            "что в приложениях-часах); выбор сохранится в приложении.",
-+                                    fontSize = 12.sp,
+                                     fontSize = 12.sp,
 +                                    lineHeight = 16.sp,
                                      color = MaterialTheme.colorScheme.onSurfaceVariant
                                  )
                              }
-@@ -256,6 +387,82 @@ fun SettingsScreen(
+@@ -256,6 +360,47 @@ fun SettingsScreen(
                  color = MaterialTheme.colorScheme.onSurfaceVariant
              )
  
-+            Spacer(modifier = Modifier.height(14.dp))
-+
-+            // Быстрый переход к настройке звука «По умолчанию» в Android:
-+            // настройки приложения → уведомления → канал «Мелодия “По умолчанию”».
-+            SettingsCard {
-+                Row(
-+                    modifier = Modifier
-+                        .fillMaxWidth()
-+                        .clickable { openAndroidSoundSettings() }
-+                        .padding(vertical = 12.dp, horizontal = 4.dp),
-+                    verticalAlignment = Alignment.CenterVertically
-+                ) {
-+                    Icon(
-+                        imageVector = Icons.Default.MusicNote,
-+                        contentDescription = null,
-+                        tint = MaterialTheme.colorScheme.primary,
-+                        modifier = Modifier.padding(end = 10.dp)
-+                    )
-+                    Column {
-+                        Text(
-+                            text = "Выбрать звук «По умолчанию» в Android",
-+                            fontSize = 16.sp,
-+                            color = MaterialTheme.colorScheme.onSurface
-+                        )
-+                        Text(
-+                            text = "Открывает настройки уведомлений приложения " +
-+                                    "(канал «Мелодия “По умолчанию”»)",
-+                            fontSize = 12.sp,
-+                            lineHeight = 16.sp,
-+                            color = MaterialTheme.colorScheme.onSurfaceVariant
-+                        )
-+                    }
-+                }
-+            }
-+
 +            Spacer(modifier = Modifier.height(28.dp))
 +
 +            // ────────────────── КНОПКА «ОТЛОЖИТЬ» (SNOOZE) ──────────────────

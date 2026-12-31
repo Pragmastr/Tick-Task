@@ -3,10 +3,19 @@ package com.example.elitetodo
 import android.content.Intent
 import android.media.AudioAttributes
 import android.media.MediaPlayer
+<<<<<<< ours
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
+=======
+import android.media.RingtoneManager
+import android.net.Uri
+import android.os.Build
+import android.widget.Toast
+>>>>>>> theirs
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -53,6 +62,7 @@ import androidx.compose.ui.unit.sp
  * Экран настроек.
  *
  *  - «Тема приложения»: как в системе / всегда светлая / всегда тёмная.
+<<<<<<< ours
  *  - «Мелодия будильника»: «По умолчанию» (звук из настроек Android для
  *    приложения) или одна из пяти встроенных мелодий. Мелодия едина для всех
  *    точек звука приложения: и для полноэкранного будильника на
@@ -60,6 +70,14 @@ import androidx.compose.ui.unit.sp
  *    обе точки берут её через AlarmSoundPlayer.
  *  - Переход в системные настройки Android, где выбирается звук для варианта
  *    «По умолчанию» (канал «Мелодия “По умолчанию”»).
+=======
+ *  - «Мелодия будильника»: «По умолчанию» (системный сигнал будильника),
+ *    одна из пяти встроенных мелодий или «Своя мелодия», выбранная из
+ *    системного СПИСКА БУДИЛЬНИКОВ (RingtoneManager TYPE_ALARM).
+ *    Мелодия едина для всех точек звука приложения: и для полноэкранного будильника на
+ *    заблокированном экране, и для уведомления-шторки при разблокированном —
+ *    обе точки берут её через AlarmSoundPlayer.
+>>>>>>> theirs
  *  - «Кнопка “Отложить”»: интервал переноса сигнала (5/10/15/30 минут).
  *
  * Тап по мелодии сразу сохраняет выбор и проигрывает короткое прослушивание;
@@ -82,6 +100,7 @@ fun SettingsScreen(
     var previewPlayer by remember { mutableStateOf<MediaPlayer?>(null) }
     var previewingId by remember { mutableStateOf<String?>(null) }
     var snoozeMinutes by remember { mutableStateOf(SettingsStore.snoozeMinutes(context)) }
+<<<<<<< ours
 
     // Открывает настройки Android именно этого приложения: на Android 8+ —
     // настройки канала «Мелодия “По умолчанию”», там выбирается звук для
@@ -103,6 +122,78 @@ fun SettingsScreen(
         } catch (_: Exception) {
             // На отдельных прошивках экран канала может отсутствовать —
             // просто ничего не делаем.
+=======
+    // Название «своей мелодии» (обновляется после выбора в системном пикере).
+    var customTitle by remember { mutableStateOf(SettingsStore.customAlarmTitle(context)) }
+
+    // Системный пикер звуков будильника (RingtoneManager с TYPE_ALARM):
+    // показывает именно список БУДИЛЬНИКОВ — в отличие от настроек канала
+    // уведомлений, где система всегда предлагает рингтоны.
+    val alarmSoundPicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        val data = result.data
+        if (data != null && data.hasExtra(RingtoneManager.EXTRA_RINGTONE_PICKED_URI)) {
+            val picked: Uri? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                data.getParcelableExtra(RingtoneManager.EXTRA_RINGTONE_PICKED_URI, Uri::class.java)
+            } else {
+                @Suppress("DEPRECATION")
+                data.getParcelableExtra(RingtoneManager.EXTRA_RINGTONE_PICKED_URI)
+            }
+            if (picked == null) {
+                // Выбран «Без звука» — будильник без мелодии недаёжный,
+                // прежний выбор оставляем.
+                return@rememberLauncherForActivityResult
+            }
+            var title = "Своя мелодия"
+            var playable = false
+            try {
+                // Проверяем, что файл читается, и достаём его название.
+                context.contentResolver.openFileDescriptor(picked, "r")?.use { playable = true }
+                val ringtone = RingtoneManager.getRingtone(context, picked)
+                val resolved = ringtone?.getTitle(context)
+                if (!resolved.isNullOrBlank()) title = resolved
+            } catch (_: Exception) {
+                playable = false
+            }
+            if (playable) {
+                SettingsStore.setCustomAlarm(context, picked.toString(), title)
+                SettingsStore.setAlarmSoundId(context, AlarmMelodies.CUSTOM_ID)
+                selectedSoundId = AlarmMelodies.CUSTOM_ID
+                customTitle = title
+            } else {
+                Toast.makeText(
+                    context,
+                    "Выбранный звук недоступен — попробуйте другой",
+                    Toast.LENGTH_SHORT
+                ).show()
+            }
+        }
+    }
+
+    // Открывает системный список звуков БУДИЛЬНИКА (как в приложениях-часах):
+    // RingtoneManager.ACTION_RINGTONE_PICKER + EXTRA_RINGTONE_TYPE = TYPE_ALARM.
+    fun openAlarmSoundPicker() {
+        try {
+            val intent = Intent(RingtoneManager.ACTION_RINGTONE_PICKER).apply {
+                putExtra(RingtoneManager.EXTRA_RINGTONE_TYPE, RingtoneManager.TYPE_ALARM)
+                putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_DEFAULT, true)
+                putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_SILENT, false)
+                putExtra(
+                    RingtoneManager.EXTRA_RINGTONE_DEFAULT_URI,
+                    RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
+                )
+                if (selectedSoundId == AlarmMelodies.CUSTOM_ID) {
+                    // Текущая своя мелодия отмечается в списке как выбранная.
+                    SettingsStore.customAlarmUri(context)?.let {
+                        putExtra(RingtoneManager.EXTRA_RINGTONE_EXISTING_URI, Uri.parse(it))
+                    }
+                }
+            }
+            alarmSoundPicker.launch(intent)
+        } catch (_: Exception) {
+            // На редких прошивках пикер может отсутствовать — просто игнорируем.
+>>>>>>> theirs
         }
     }
 
@@ -224,7 +315,8 @@ fun SettingsScreen(
             Text(
                 text = "Едина для звонка на заблокированном экране и для шторки " +
                         "при разблокированном. Тап — выбрать и прослушать, " +
-                        "повторный тап — остановить.",
+                        "повторный тап — остановить; «Своя мелодия» открывает " +
+                        "системный список будильников.",
                 fontSize = 13.sp,
                 lineHeight = 18.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -239,7 +331,12 @@ fun SettingsScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clickable {
-                                if (isPreviewing) {
+                                if (melody.id == AlarmMelodies.CUSTOM_ID) {
+                                    // «Своя мелодия»: тап открывает системный
+                                    // СПИСОК БУДИЛЬНИКОВ, а не выбирает строку.
+                                    stopPreview()
+                                    openAlarmSoundPicker()
+                                } else if (isPreviewing) {
                                     // Повторный тап по играющей мелодии — стоп.
                                     stopPreview()
                                 } else {
@@ -261,16 +358,36 @@ fun SettingsScreen(
                         )
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = melody.title,
+                                text = if (melody.id == AlarmMelodies.CUSTOM_ID) {
+                                    customTitle ?: melody.title
+                                } else {
+                                    melody.title
+                                },
                                 fontSize = 16.sp,
                                 fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
                                 color = MaterialTheme.colorScheme.onSurface
                             )
+<<<<<<< ours
                             if (melody.rawResId == 0) {
                                 Text(
                                     text = "Звук из настроек Android: Приложения → Tick-Task → " +
                                             "Уведомления → «Мелодия “По умолчанию”» → Звук. " +
                                             "Если звук не задан — системный сигнал уведомлений.",
+=======
+                            when (melody.id) {
+                                AlarmMelodies.SYSTEM.id -> Text(
+                                    text = "Системный сигнал будильника по умолчанию — тот же, " +
+                                            "что используют приложения-часы.",
+                                    fontSize = 12.sp,
+                                    lineHeight = 16.sp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                AlarmMelodies.CUSTOM_ID -> Text(
+                                    text = customTitle
+                                        ?.let { "Выбрано: $it. Тап — открыть список будильников и сменить." }
+                                        ?: "Тап — открыть системный СПИСОК БУДИЛЬНИКОВ (те же списки, " +
+                                            "что в приложениях-часах); выбор сохранится в приложении.",
+>>>>>>> theirs
                                     fontSize = 12.sp,
                                     lineHeight = 16.sp,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -291,6 +408,7 @@ fun SettingsScreen(
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
 
+<<<<<<< ours
             Spacer(modifier = Modifier.height(14.dp))
 
             // Быстрый переход к настройке звука «По умолчанию» в Android:
@@ -326,6 +444,8 @@ fun SettingsScreen(
                 }
             }
 
+=======
+>>>>>>> theirs
             Spacer(modifier = Modifier.height(28.dp))
 
             // ────────────────── КНОПКА «ОТЛОЖИТЬ» (SNOOZE) ──────────────────
