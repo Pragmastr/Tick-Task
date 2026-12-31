@@ -25,21 +25,8 @@ object AndroidAlarmManager {
     // пересоздать канал со свежими настройками у уже установленных сборок.
     private const val CHANNEL_ID = "todo_alarm_channel_v6"
 
-<<<<<<< ours
-    /**
-     * Канал «Мелодия “По умолчанию”»: ЕДИНСТВЕННОЕ место, где пользователь
-     * задаёт звук для варианта мелодии «По умолчанию» — прямо из настроек
-     * Android (Приложения → Tick-Task → Уведомления → этот канал → Звук).
-     * Сам канал НИКОГДА не используется для показа уведомлений: приложение
-     * только читает из него выбранный звук (NotificationChannel.sound) и
-     * играет его через AlarmSoundPlayer. Поэтому переключение звука в
-     * настройках Android не может наложиться на зацикленный сигнал плеера.
-     */
-    const val DEFAULT_SOUND_CHANNEL_ID = "todo_default_sound_channel"
-=======
     /** id БОЛЬШЕ НЕ ИСПОЛЬЗУЕМОГО канала «Мелодия “По умолчанию”». */
     private const val LEGACY_SOUND_CHANNEL_ID = "todo_default_sound_channel"
->>>>>>> theirs
 
     /** Команда «отложить будильник» (кнопка в уведомлении → SnoozeReceiver). */
     const val ACTION_SNOOZE_ALARM = "ACTION_SNOOZE_ALARM"
@@ -49,16 +36,9 @@ object AndroidAlarmManager {
     // уведомления taskId+1000, полноэкранный интент taskId+3000.
 
     /**
-<<<<<<< ours
-     * Гарантирует наличие обоих каналов уведомлений: тихого будильного
-     * (через него публикуются уведомления) и звукового «Мелодия “По
-     * умолчанию”» (только хранит звук, выбранный в настройках Android).
-     * Идемпотентно: создание существующего канала — no-op.
-=======
      * Гарантирует наличие тихого будильного канала (через него публикуются
      * уведомления) и подчищает устаревший звуковой канал «Мелодия “По
      * умолчанию”» у обновившихся сборок. Идемпотентно.
->>>>>>> theirs
      */
     fun ensureNotificationChannels(context: Context) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
@@ -81,22 +61,6 @@ object AndroidAlarmManager {
                 notificationManager.createNotificationChannel(channel)
             }
 
-<<<<<<< ours
-            if (notificationManager.getNotificationChannel(DEFAULT_SOUND_CHANNEL_ID) == null) {
-                val soundChannel = NotificationChannel(
-                    DEFAULT_SOUND_CHANNEL_ID,
-                    "Мелодия «По умолчанию»",
-                    NotificationManager.IMPORTANCE_DEFAULT
-                ).apply {
-                    description = "Задайте здесь звук для варианта «По умолчанию» в настройках " +
-                            "мелодии приложения. Уведомления этот канал не показывает."
-                    // Звук изначально не задан: resolveUri тогда сыграет
-                    // системный сигнал уведомлений. Пользователь может в любой
-                    // момент выбрать свою мелодию в настройках Android.
-                    setSound(null, null)
-                }
-                notificationManager.createNotificationChannel(soundChannel)
-=======
             // Канал «Мелодия “По умолчанию”» больше не нужен: все мелодии
             // теперь выбираются внутри приложения из системных СПИСКОВ
             // БУДИЛЬНИКОВ, а «По умолчанию» — системный сигнал будильника.
@@ -105,7 +69,6 @@ object AndroidAlarmManager {
             try {
                 notificationManager.deleteNotificationChannel(LEGACY_SOUND_CHANNEL_ID)
             } catch (_: Exception) {
->>>>>>> theirs
             }
         } catch (e: Exception) {
             Log.e(TAG, "[Ошибка создания каналов]: ${e.message}", e)
@@ -113,29 +76,6 @@ object AndroidAlarmManager {
     }
 
     /**
-<<<<<<< ours
-     * Звук варианта «По умолчанию»: то, что пользователь выбрал в настройках
-     * Android для ЭТОГО приложения (канал [DEFAULT_SOUND_CHANNEL_ID]).
-     * Если пользователь ничего не задавал (канал без звука) либо на устройстве
-     * нет каналов (Android 7.x) — системный сигнал УВЕДОМЛЕНИЙ по умолчанию.
-     * Системный сигнал БУДИЛЬНИКА здесь намеренно не используется.
-     */
-    fun defaultMelodyUri(context: Context): Uri? {
-        ensureNotificationChannels(context)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            try {
-                val notificationManager =
-                    context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-                notificationManager.getNotificationChannel(DEFAULT_SOUND_CHANNEL_ID)
-                    ?.sound
-                    ?.let { return it }
-            } catch (e: Exception) {
-                Log.e(TAG, "[Ошибка чтения звука канала]: ${e.message}", e)
-            }
-        }
-        return RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
-    }
-=======
      * Звук варианта «По умолчанию» — системный сигнал БУДИЛЬНИКА по умолчанию:
      * то же значение и те же «будильниковые» списки, что используют
      * приложения-часы. Каналы уведомлений и уведомительные звуки в выборе
@@ -143,7 +83,6 @@ object AndroidAlarmManager {
      */
     fun defaultMelodyUri(@Suppress("UNUSED_PARAMETER") context: Context): Uri? =
         RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
->>>>>>> theirs
 
     fun scheduleNotification(context: Context, taskId: Int, title: String, dateStr: String, timeStr: String) {
         try {

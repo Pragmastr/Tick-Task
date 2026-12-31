@@ -34,14 +34,14 @@ import androidx.compose.runtime.setValue
 
 
 private val categoryPalette = listOf(
-    Color(0xFF5C6BC0), // индиго
-    Color(0xFF26A69A), // бирюза
-    Color(0xFFEF6C00), // оранжевый
-    Color(0xFF8E24AA), // фиолетовый
-    Color(0xFF43A047), // зелёный
-    Color(0xFFD81B60), // розовый
-    Color(0xFF1E88E5), // синий
-    Color(0xFF6D4C41)  // коричневый
+    Color(0xFF8AB9FF), // индиго
+    Color(0xFF00FFE2), // бирюза
+    Color(0xFFFF7400), // оранжевый
+    Color(0xFFD883FF), // фиолетовый
+    Color(0xFF00FF0B), // зелёный
+    Color(0xFFFF7EAB), // розовый
+    Color(0xFF008AFF), // синий
+    Color(0xFFFF865E)  // коричневый
 )
 
 /** Стабильный цвет категории: одинаков при каждом запуске приложения. */
@@ -103,7 +103,7 @@ fun TaskItem(
             // Бейдж категории: цветная метка, привязанная к категории из ядра
             if (task.category.isNotBlank()) {
                 Surface(
-                    color = categoryColor(task.category).copy(alpha = 0.12f),
+                    color = categoryColor(task.category),
                     contentColor = categoryColor(task.category),
                     shape = RoundedCornerShape(6.dp),
                     modifier = Modifier.padding(top = 2.dp)

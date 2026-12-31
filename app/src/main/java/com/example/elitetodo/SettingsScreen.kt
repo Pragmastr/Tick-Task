@@ -3,16 +3,10 @@ package com.example.elitetodo
 import android.content.Intent
 import android.media.AudioAttributes
 import android.media.MediaPlayer
-<<<<<<< ours
-import android.net.Uri
-import android.os.Build
-import android.provider.Settings
-=======
 import android.media.RingtoneManager
 import android.net.Uri
 import android.os.Build
 import android.widget.Toast
->>>>>>> theirs
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -62,22 +56,12 @@ import androidx.compose.ui.unit.sp
  * Экран настроек.
  *
  *  - «Тема приложения»: как в системе / всегда светлая / всегда тёмная.
-<<<<<<< ours
- *  - «Мелодия будильника»: «По умолчанию» (звук из настроек Android для
- *    приложения) или одна из пяти встроенных мелодий. Мелодия едина для всех
- *    точек звука приложения: и для полноэкранного будильника на
- *    заблокированном экране, и для уведомления-шторки при разблокированном —
- *    обе точки берут её через AlarmSoundPlayer.
- *  - Переход в системные настройки Android, где выбирается звук для варианта
- *    «По умолчанию» (канал «Мелодия “По умолчанию”»).
-=======
  *  - «Мелодия будильника»: «По умолчанию» (системный сигнал будильника),
  *    одна из пяти встроенных мелодий или «Своя мелодия», выбранная из
  *    системного СПИСКА БУДИЛЬНИКОВ (RingtoneManager TYPE_ALARM).
  *    Мелодия едина для всех точек звука приложения: и для полноэкранного будильника на
  *    заблокированном экране, и для уведомления-шторки при разблокированном —
  *    обе точки берут её через AlarmSoundPlayer.
->>>>>>> theirs
  *  - «Кнопка “Отложить”»: интервал переноса сигнала (5/10/15/30 минут).
  *
  * Тап по мелодии сразу сохраняет выбор и проигрывает короткое прослушивание;
@@ -100,29 +84,6 @@ fun SettingsScreen(
     var previewPlayer by remember { mutableStateOf<MediaPlayer?>(null) }
     var previewingId by remember { mutableStateOf<String?>(null) }
     var snoozeMinutes by remember { mutableStateOf(SettingsStore.snoozeMinutes(context)) }
-<<<<<<< ours
-
-    // Открывает настройки Android именно этого приложения: на Android 8+ —
-    // настройки канала «Мелодия “По умолчанию”», там выбирается звук для
-    // варианта «По умолчанию». На Android 7 — страницу приложения.
-    fun openAndroidSoundSettings() {
-        try {
-            AndroidAlarmManager.ensureNotificationChannels(context)
-            val intent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS).apply {
-                    putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
-                    putExtra(Settings.EXTRA_CHANNEL_ID, AndroidAlarmManager.DEFAULT_SOUND_CHANNEL_ID)
-                }
-            } else {
-                Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
-                    data = Uri.parse("package:" + context.packageName)
-                }
-            }
-            context.startActivity(intent)
-        } catch (_: Exception) {
-            // На отдельных прошивках экран канала может отсутствовать —
-            // просто ничего не делаем.
-=======
     // Название «своей мелодии» (обновляется после выбора в системном пикере).
     var customTitle by remember { mutableStateOf(SettingsStore.customAlarmTitle(context)) }
 
@@ -193,7 +154,6 @@ fun SettingsScreen(
             alarmSoundPicker.launch(intent)
         } catch (_: Exception) {
             // На редких прошивках пикер может отсутствовать — просто игнорируем.
->>>>>>> theirs
         }
     }
 
@@ -367,13 +327,6 @@ fun SettingsScreen(
                                 fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
                                 color = MaterialTheme.colorScheme.onSurface
                             )
-<<<<<<< ours
-                            if (melody.rawResId == 0) {
-                                Text(
-                                    text = "Звук из настроек Android: Приложения → Tick-Task → " +
-                                            "Уведомления → «Мелодия “По умолчанию”» → Звук. " +
-                                            "Если звук не задан — системный сигнал уведомлений.",
-=======
                             when (melody.id) {
                                 AlarmMelodies.SYSTEM.id -> Text(
                                     text = "Системный сигнал будильника по умолчанию — тот же, " +
@@ -387,7 +340,6 @@ fun SettingsScreen(
                                         ?.let { "Выбрано: $it. Тап — открыть список будильников и сменить." }
                                         ?: "Тап — открыть системный СПИСОК БУДИЛЬНИКОВ (те же списки, " +
                                             "что в приложениях-часах); выбор сохранится в приложении.",
->>>>>>> theirs
                                     fontSize = 12.sp,
                                     lineHeight = 16.sp,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -408,44 +360,6 @@ fun SettingsScreen(
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
 
-<<<<<<< ours
-            Spacer(modifier = Modifier.height(14.dp))
-
-            // Быстрый переход к настройке звука «По умолчанию» в Android:
-            // настройки приложения → уведомления → канал «Мелодия “По умолчанию”».
-            SettingsCard {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable { openAndroidSoundSettings() }
-                        .padding(vertical = 12.dp, horizontal = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.MusicNote,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.padding(end = 10.dp)
-                    )
-                    Column {
-                        Text(
-                            text = "Выбрать звук «По умолчанию» в Android",
-                            fontSize = 16.sp,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                        Text(
-                            text = "Открывает настройки уведомлений приложения " +
-                                    "(канал «Мелодия “По умолчанию”»)",
-                            fontSize = 12.sp,
-                            lineHeight = 16.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
-            }
-
-=======
->>>>>>> theirs
             Spacer(modifier = Modifier.height(28.dp))
 
             // ────────────────── КНОПКА «ОТЛОЖИТЬ» (SNOOZE) ──────────────────

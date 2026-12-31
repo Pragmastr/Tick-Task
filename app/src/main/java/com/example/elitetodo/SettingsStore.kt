@@ -19,11 +19,8 @@ object SettingsStore {
     private const val KEY_THEME_MODE = "theme_mode"
     private const val KEY_ALARM_SOUND = "alarm_sound_id"
     private const val KEY_SNOOZE_MINUTES = "snooze_minutes"
-<<<<<<< ours
-=======
     private const val KEY_CUSTOM_ALARM_URI = "custom_alarm_uri"
     private const val KEY_CUSTOM_ALARM_TITLE = "custom_alarm_title"
->>>>>>> theirs
 
     /** Режим темы: вслед за системной настройкой Android. */
     const val THEME_SYSTEM = 0
@@ -63,8 +60,6 @@ object SettingsStore {
         prefs(context).edit().putString(KEY_ALARM_SOUND, id).apply()
     }
 
-<<<<<<< ours
-=======
     /**
      * URI «своей мелодии», выбранной из системного СПИСКА БУДИЛЬНИКОВ
      * (RingtoneManager с TYPE_ALARM), либо null, если пользователь ещё
@@ -86,7 +81,6 @@ object SettingsStore {
             .apply()
     }
 
->>>>>>> theirs
     /** Интервал кнопки «Отложить» (snooze), минут. */
     fun snoozeMinutes(context: Context): Int =
         prefs(context).getInt(KEY_SNOOZE_MINUTES, DEFAULT_SNOOZE_MINUTES)

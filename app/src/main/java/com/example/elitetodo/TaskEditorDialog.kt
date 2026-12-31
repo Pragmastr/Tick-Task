@@ -112,7 +112,6 @@ fun TaskEditorDialog(
                 }
 
                 // ───────────────────────── ПОВТОР ─────────────────────────
-<<<<<<< ours
                 Text(
                     text = "ПОВТОР",
                     fontSize = 12.sp,
@@ -243,130 +242,6 @@ fun TaskEditorDialog(
                     " • " + recurrence.normalized().summary()
                 } else ""
                 Text(
-=======
-                Text(
-                    text = "ПОВТОР",
-                    fontSize = 12.sp,
-                    letterSpacing = 1.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    FilterChip(
-                        selected = recurrence.type == TaskRecurrence.Type.NONE,
-                        onClick = { recurrence = TaskRecurrence() },
-                        label = { Text("Нет", fontSize = 13.sp) }
-                    )
-                    FilterChip(
-                        selected = recurrence.type == TaskRecurrence.Type.DAILY,
-                        onClick = { recurrence = TaskRecurrence(type = TaskRecurrence.Type.DAILY) },
-                        label = { Text("Каждый день", fontSize = 13.sp) }
-                    )
-                    FilterChip(
-                        selected = recurrence.type == TaskRecurrence.Type.WEEKLY,
-                        onClick = {
-                            recurrence = TaskRecurrence(
-                                type = TaskRecurrence.Type.WEEKLY,
-                                weekdays = recurrence.weekdays.ifEmpty { setOf(Calendar.MONDAY) }
-                            )
-                        },
-                        label = { Text("Дни недели", fontSize = 13.sp) }
-                    )
-                    FilterChip(
-                        selected = recurrence.type == TaskRecurrence.Type.MONTHLY,
-                        onClick = {
-                            recurrence = TaskRecurrence(
-                                type = TaskRecurrence.Type.MONTHLY,
-                                monthDay = recurrence.monthDay
-                            )
-                        },
-                        label = { Text("Ежемесячно", fontSize = 13.sp) }
-                    )
-                    FilterChip(
-                        selected = recurrence.type == TaskRecurrence.Type.INTERVAL,
-                        onClick = {
-                            recurrence = TaskRecurrence(
-                                type = TaskRecurrence.Type.INTERVAL,
-                                intervalCount = recurrence.intervalCount,
-                                intervalUnit = recurrence.intervalUnit
-                            )
-                        },
-                        label = { Text("Интервал", fontSize = 13.sp) }
-                    )
-                }
-
-                when (recurrence.type) {
-                    TaskRecurrence.Type.WEEKLY -> {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .horizontalScroll(rememberScrollState()),
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            TaskRecurrence.WEEKDAY_ORDER.forEach { dayOfWeek ->
-                                val selected = dayOfWeek in recurrence.weekdays
-                                FilterChip(
-                                    selected = selected,
-                                    onClick = {
-                                        val updated = recurrence.weekdays.toMutableSet()
-                                        if (selected) updated.remove(dayOfWeek) else updated.add(dayOfWeek)
-                                        recurrence = recurrence.copy(weekdays = updated)
-                                    },
-                                    label = { Text(TaskRecurrence.weekdayLabel(dayOfWeek), fontSize = 13.sp) }
-                                )
-                            }
-                        }
-                    }
-
-                    TaskRecurrence.Type.MONTHLY -> {
-                        OutlinedTextField(
-                            value = monthDayText,
-                            onValueChange = { monthDayText = it.filter { ch -> ch.isDigit() }.take(2) },
-                            label = { Text("Число месяца (1–31)") },
-                            singleLine = true,
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                        Text(
-                            text = "Если в месяце нет такого числа, сигнал придёт в последний день месяца.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-
-                    TaskRecurrence.Type.INTERVAL -> {
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            OutlinedTextField(
-                                value = intervalText,
-                                onValueChange = { intervalText = it.filter { ch -> ch.isDigit() }.take(4) },
-                                label = { Text("Каждые") },
-                                singleLine = true,
-                                modifier = Modifier.weight(1f)
-                            )
-                            TaskRecurrence.IntervalUnit.values().forEach { unit ->
-                                FilterChip(
-                                    selected = recurrence.intervalUnit == unit,
-                                    onClick = { recurrence = recurrence.copy(intervalUnit = unit) },
-                                    label = { Text(TaskRecurrence.unitLabel(unit), fontSize = 13.sp) }
-                                )
-                            }
-                        }
-                    }
-
-                    TaskRecurrence.Type.NONE -> {}
-                }
-
-                val repeatHint = if (recurrence.isRepeating) {
-                    " • " + recurrence.normalized().summary()
-                } else ""
-                Text(
->>>>>>> theirs
                     text = "Запланировано на: $tempDate в $tempTime$repeatHint",
                     style = MaterialTheme.typography.bodySmall
                 )
